@@ -30,8 +30,11 @@ DISCOVERY_TIMEOUT = 8.0
 DISCOVERY_RETRIES = 5
 DISCOVERY_INTERVAL = 2.0
 DISCOVERY_PORTS = [6445, 20086]
-UNICAST_SCAN_TIMEOUT = 5.0
+UNICAST_SCAN_TIMEOUT = 12.0
 UNICAST_MAX_PREFIX = 24
+# Delay between per-host unicast probes. Midea appliances drop replies
+# when the whole /24 is blasted in a single burst.
+UNICAST_SEND_INTERVAL = 0.03
 
 BROADCAST_MSG = bytes([
     0x5A, 0x5A, 0x01, 0x11, 0x48, 0x00, 0x92, 0x00,
@@ -346,6 +349,9 @@ def discover_devices(
                         sock.sendto(BROADCAST_MSG, (ip_addr, port))
                     except (socket.error, OSError):
                         pass
+                # Throttle: appliances ignore a full-subnet burst.
+                time.sleep(UNICAST_SEND_INTERVAL)
+                receive_responses()
 
             unicast_start = time.time()
             while time.time() - unicast_start < UNICAST_SCAN_TIMEOUT:
